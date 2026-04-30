@@ -1,0 +1,196 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Ticker {
+  id        String   @id
+  name      String
+  sector    String?
+  industry  String?
+  marketCap Float?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  candles          Candle[]
+  setups           Setup[]
+  alerts           Alert[]
+  watchlistTickers WatchlistTicker[]
+  aiAnalyses       AIAnalysis[]
+}
+
+model Candle {
+  id         Int      @id @default(autoincrement())
+  tickerId   String
+  timeframe  String
+  openTime   DateTime
+  closeTime  DateTime
+  open       Float
+  high       Float
+  low        Float
+  close      Float
+  volume     Float
+  vwap       Float?
+  candleType String?
+  isComplete Boolean  @default(false)
+
+  ticker Ticker @relation(fields: [tickerId], references: [id])
+
+  @@unique([tickerId, timeframe, openTime])
+  @@index([tickerId, timeframe, openTime])
+  @@index([candleType])
+}
+
+model Setup {
+  id             Int      @id @default(autoincrement())
+  tickerId       String
+  timeframe      String
+  detectedAt     DateTime @default(now())
+  candleOpenTime DateTime
+
+  comboString  String
+  setupType    String
+  direction    String
+  candleType   String
+  magnitudePct Float
+  signalLevel  Float
+  currentPrice Float
+
+  inForce              Boolean @default(false)
+  inForceTimeframe     String?
+  mtfAlignment         String?
+  atrValue             Float?
+
+  isActive       Boolean   @default(true)
+  triggeredAt    DateTime?
+  triggeredPrice Float?
+
+  ticker Ticker  @relation(fields: [tickerId], references: [id])
+  alerts Alert[]
+
+  @@index([tickerId, timeframe])
+  @@index([setupType, direction])
+  @@index([detectedAt])
+  @@index([isActive])
+}
+
+model Alert {
+  id           Int      @id @default(autoincrement())
+  tickerId     String
+  setupId      Int?
+  timeframe    String
+  alertType    String
+  message      String
+  severity     String   @default("info")
+  triggeredAt  DateTime @default(now())
+  acknowledged Boolean  @default(false)
+  metadata     String?
+
+  ticker Ticker @relation(fields: [tickerId], references: [id])
+  setup  Setup? @relation(fields: [setupId], references: [id])
+
+  @@index([triggeredAt])
+  @@index([tickerId])
+  @@index([alertType])
+}
+
+model Watchlist {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  isDefault   Boolean  @default(false)
+  isAlgo      Boolean  @default(false)
+  algoRules   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tickers WatchlistTicker[]
+}
+
+model WatchlistTicker {
+  watchlistId Int
+  tickerId    String
+  addedAt     DateTime @default(now())
+  sortOrder   Int      @default(0)
+
+  watchlist Watchlist @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  ticker    Ticker    @relation(fields: [tickerId], references: [id])
+
+  @@id([watchlistId, tickerId])
+}
+
+model ScannerView {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  isDefault   Boolean  @default(false)
+  filters     String
+  columns     String
+  sortBy      String?
+  sortDir     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model BacktestRun {
+  id          Int      @id @default(autoincrement())
+  name        String?
+  parameters  String
+  startDate   DateTime
+  endDate     DateTime
+  universe    String
+  status      String   @default("pending")
+  totalTrades Int?
+  winRate     Float?
+  avgRR       Float?
+  sharpeRatio Float?
+  maxDrawdown Float?
+  totalReturn Float?
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+
+  trades BacktestTrade[]
+}
+
+model BacktestTrade {
+  id          Int      @id @default(autoincrement())
+  runId       Int
+  tickerId    String
+  timeframe   String
+  comboString String
+  setupType   String
+  direction   String
+  entryDate   DateTime
+  entryPrice  Float
+  exitDate    DateTime?
+  exitPrice   Float?
+  stopLoss    Float?
+  target      Float?
+  pnlPct      Float?
+  outcome     String?
+
+  run BacktestRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+}
+
+model AIAnalysis {
+  id        Int      @id @default(autoincrement())
+  tickerId  String
+  setupId   Int?
+  prompt    String
+  response  String
+  model     String
+  tokens    Int?
+  createdAt DateTime @default(now())
+
+  ticker Ticker @relation(fields: [tickerId], references: [id])
+
+  @@index([tickerId])
+  @@index([createdAt])
+}
